@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><script src="gsap.min.js"></script>
+<main data-composition-id="sea" data-width="720" data-height="1280" data-start="0" data-duration="@D">
+<header>FIELD NOTES　 /　 01</header>
+<svg width="720" height="700" viewBox="0 0 720 700">
+<circle cx="480" cy="245" r="172" fill="#f57445"/>
+<g id="waves"></g></svg>
+@CARDS
+<audio id="voice" data-start="0" data-duration="@D" data-track-index="1" src="voice.wav"></audio></main>
+<script>
+const tl=gsap.timeline({paused:true});
+window.__timelines={sea:tl};
+['#6bcac4','#2aabaf','#10819b','#126080','#103959','#09243c'].forEach((fill,i)=>{
+let y=260+i*73;
+document.querySelector('#waves').insertAdjacentHTML('beforeend','<path fill="'+fill+'" d="M-500 '+y+' q100 -85 200 0 t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 V800 H-500Z"/>');
+tl.to(document.querySelector('#waves').lastChild,{x:i%2?390:-390,ease:'none',duration:@D},0)
+});
+tl.from('circle',{y:160,duration:2},0);
+@TIMING.forEach(([a,b],i)=>{let e=document.querySelectorAll('article')[i];tl.fromTo(e,{opacity:0,y:35},{opacity:1,y:0,duration:.22},a).to(e,{opacity:0,duration:.15},b-.15)});
+</script>

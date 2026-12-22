@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+Export/
+model/
+.env*
+*.wav
+*.mp3
+*.mp4
+__pycache__/
+.hf-cache/
+scene/index.html
+scene/*.js
+scene/*.ttf
+scene/list.txt

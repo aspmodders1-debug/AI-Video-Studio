@@ -1,0 +1,62 @@
+name: Video Studio
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/studio.yml']
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'हिंदी कहानी का विषय (खाली छोड़ने पर script.txt)'
+        required: false
+      audio:
+        description: 'Raw Footage में ऑडियो फ़ाइल का नाम (वैकल्पिक)'
+        required: false
+      edge:
+        description: 'Microsoft Edge ऑनलाइन हिंदी आवाज़ इस्तेमाल करें'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  models: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          npm ci
+          pip install -r requirements.txt
+      - if: inputs.topic != '' && inputs.audio == ''
+        env:
+          TOPIC: ${{ inputs.topic }}
+          TOKEN: ${{ github.token }}
+        run: python story.py
+      - env:
+          AUDIO: ${{ inputs.audio }}
+          EDGE: ${{ inputs.edge }}
+        run: |
+          if [[ -n "$AUDIO" ]]; then
+            [[ "$AUDIO" != */* && -f "Raw Footage/$AUDIO" ]] || exit 1
+            python reel.py "Raw Footage/$AUDIO"
+          else
+            python reel.py
+          fi
+          ffprobe -v error -show_streams Export/reel.mp4
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: video
+          path: Export/reel.mp4
+          retention-days: 3
+          if-no-files-found: error

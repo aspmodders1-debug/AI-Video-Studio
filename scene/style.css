@@ -1,0 +1,5 @@
+@font-face{font-family:"Noto Sans Devanagari";src:url("hi.ttf");font-weight:bold}
+*{margin:0}main{position:relative;overflow:hidden;background:#f4ebd5;color:#123650;width:720px;height:1280px;font-family:"Noto Sans Devanagari",sans-serif}
+header{margin:85px 60px;border-top:3px solid;padding-top:22px;font:bold 22px sans-serif;letter-spacing:6px}
+article{position:absolute;top:238px;left:58px;width:604px;font-size:68px;font-weight:bold;line-height:1.35}
+svg{position:absolute;bottom:0}
