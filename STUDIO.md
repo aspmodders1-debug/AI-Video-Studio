@@ -19,3 +19,17 @@ Actions → Video Studio → Run workflow में anime-vertical या anime-
 शाम को तारा जंगल में दौड़ी। | पहाड़ पर उसे रोशनी दिखी। | उसका दोस्त मुस्कुराया।
 
 Audio takes priority over script, then topic, then the sample. A topic uses GitHub Models to write narration and shot directions. Script mode needs no AI service and matches Hindi or English keywords. Use short sentences. Keep private material out of public workflow inputs and artifacts. Outputs include the MP4, subtitles and storyboard.json. Storyboard fields describe the available locations and gestures. The renderer creates one traveler and an optional companion with a consistent look per script. It cannot represent arbitrary objects, actions or exact likenesses.
+
+## Cinematic GPU mode
+[Google Colab में खोलें](https://colab.research.google.com/github/aspmodders1-debug/AI-Video-Studio/blob/main/gpu/Studio.ipynb)
+
+1. मोबाइल पर Google से साइन इन करें। Runtime → Change runtime type में उपलब्ध GPU चुनें। फ्री GPU की उपलब्धता और मेमोरी तय नहीं हैं।
+2. Preview में एक लाइन की कहानी डालें। Hindi या English चुनें। Hero में किरदार का हुलिया और Visuals में उस दृश्य का छोटा अंग्रेज़ी विवरण दें। Runtime → Run all चलाएँ।
+3. चित्र पसंद आए तो उसी सेशन में Movie चुनें और दोबारा Run all चलाएँ। कई शॉट के लिए कहानी और Visuals दोनों में | लगाकर क्रम से लाइनें अलग करें। हर लाइन 2–5 सेकंड की रखें। हिंदी स्क्रिप्ट से कुछ स्थान और क्रियाएँ पहचानी जाती हैं। बारीक विवरण के लिए अंग्रेज़ी Visuals लिखें।
+4. अंतिम सेल से MP4 और SRT डाउनलोड करें। फ़ाइलें अपने आप GitHub या Drive में नहीं जातीं। सेशन बंद होने पर डाउनलोड किए गए मॉडल और अधूरे शॉट मिट सकते हैं।
+
+The notebook runs the studio narrator and timing code, then a private ComfyUI queue on loopback. It uses [Animagine XL 3.1](https://huggingface.co/cagliostrolab/animagine-xl-3.1) for each initial frame and [Wan 2.1 I2V 14B FP8](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged) for movement. Review the model licenses before publishing. No user API token is needed for these public weights. Allow at least 40 GB free disk for Movie plus room for packages. Downloads occur on the runtime. A free T4 session may run out of RAM or time even in low-VRAM mode. Preview uses just the 6.94 GB checkpoint. If Movie fails, keep the preview or use the existing lightweight GitHub Actions renderer. The GitHub runner does not provide the GPU.
+
+The starting image is 704×1216 or landscape. Wan renders 17–81 frames at 368×640 or landscape per line. FFmpeg matches each clip to the voice and scales to 1080p. Character descriptions and seed are shared across shots. Identity, lip sync and exact action are not guaranteed. No custom nodes, paid services, public tunnels or reference uploads are required.
+
+For a CPU-only check run python -m unittest gpu.test_pipeline from the repository root with FFmpeg installed. Tests simulate generated images and exercise the real video assembly.

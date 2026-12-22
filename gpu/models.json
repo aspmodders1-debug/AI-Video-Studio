@@ -1,0 +1,7 @@
+[
+ ["checkpoints/animagine-xl-3.1.safetensors",6938325776,"e3c47aedb06418c6c331443cd89f2b3b3b34b7ed2102a3d4c4408a8d35aad6b0"],
+ ["clip_vision/clip_vision_h.safetensors",1264219396,"64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161"],
+ ["diffusion_models/wan2.1_i2v_480p_14B_fp8_scaled.safetensors",16401356938,"b2de21b99b2e72cb0ff15253b07e926f26e7cf1b7e229efc32f94ad1f1ed9395"],
+ ["text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",6735906897,"c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"],
+ ["vae/wan_2.1_vae.safetensors",253815318,"2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"]
+]

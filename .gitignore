@@ -12,3 +12,7 @@ scene/index.html
 scene/*.js
 scene/*.ttf
 scene/list.txt
+
+gpu-cache/
+*.safetensors
+*.part

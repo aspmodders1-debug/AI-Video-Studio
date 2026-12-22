@@ -27,6 +27,7 @@ def render(cards, voice, length, fmt):
     data=dict(seed=seed,scenes=scenes,length=length,vertical=fmt=='anime-vertical')
     Path('Export/storyboard.json').write_text(json.dumps(data,ensure_ascii=False,indent=2))
     size='1080:1920' if data['vertical'] else '1920:1080'
+    if fmt=='gpu-plan': return
     with subprocess.Popen(['node','anime.mjs'],stdout=subprocess.PIPE) as frames:
         subprocess.run(['ffmpeg','-y','-loglevel','error','-f','image2pipe','-framerate','24','-i','-','-i',voice,'-vf','scale='+size,'-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','Export/reel.mp4'],stdin=frames.stdout,check=True)
         if frames.wait(): raise RuntimeError('Animation failed')

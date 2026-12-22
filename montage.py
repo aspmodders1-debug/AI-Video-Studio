@@ -12,13 +12,16 @@ def prepare(cards,voice,length,lang):
         f'{i}\n{stamp(a)} --> {stamp(b)}\n{line.strip()}\n\n'
         for i,(a,b,line) in enumerate(cards,1)))
     fmt=os.getenv('FORMAT','')
-    if fmt in ('anime-wide','anime-vertical'):
+    if fmt in ('anime-wide','anime-vertical','gpu-plan'):
         from anime import render
         render(cards,voice,length,fmt)
         return True
     if fmt not in ('wide','vertical'): return False
     clips=sorted(Path('Raw Footage').glob('*.mp4'))
     if not clips: raise ValueError('Add numbered MP4 shots to Raw Footage')
+    return assemble(cards,voice,length,fmt,clips)
+
+def assemble(cards,voice,length,fmt,clips):
     w,h=(1920,1080) if fmt=='wide' else (1080,1920)
     def ff(*args):
         sp.run(['ffmpeg','-loglevel','error','-y',*args],check=True)
