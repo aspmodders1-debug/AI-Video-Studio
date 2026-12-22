@@ -7,3 +7,8 @@ Raw Footage में रखे ऑडियो का फ़ाइल नाम
 रन पूरा होने पर Artifacts से video डाउनलोड करें। यह तीन दिन तक उपलब्ध रहता है। निजी सामग्री के लिए रिपॉज़िटरी निजी रखें। रन करने पर GitHub Actions का समय खर्च होता है।
 
 Ubuntu पर Node 24, Python 3.12, Chrome, ffmpeg और fonts-noto-core के साथ npm ci और pip install -r requirements.txt चलाएँ। फिर python reel.py चलाएँ। आउटपुट Export/reel.mp4 है।
+
+## Hindi / English
+Actions → Video Studio → Run workflow में Language चुनें। Hindi डिफ़ॉल्ट है। English चुनने पर अंग्रेज़ी कहानी, आवाज़ और SRT मिलते हैं। विषय खाली रखने पर क्रमशः script.txt या script.en.txt चलता है। अपनी रिकॉर्डिंग देने पर उसी की भाषा और आवाज़ बनी रहती है। अनुवाद या डबिंग अपने आप नहीं होती।
+
+Graphics में पुराना समुद्र टेम्पलेट है। Wide (1920×1080) या vertical (1080×1920) के लिए अपने अधिकार वाले MP4 शॉट Raw Footage में 01.mp4, 02.mp4 जैसे नाम से रखें। हर लाइन पर अगला शॉट चलेगा। मूल क्लिप की आवाज़ हटती है। सार्वजनिक रिपॉज़िटरी में निजी फ़ुटेज न डालें। वीडियो और SRT एक साथ video artifact में मिलेंगे।

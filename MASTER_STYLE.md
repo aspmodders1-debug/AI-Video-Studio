@@ -1,2 +1,4 @@
-# Field Notes
-Original vertical layout with a cream background, dark Devanagari lettering, coral sun and six animated waves. Each caption fades in over 220 ms and rises 35 pixels. Voice only. Edit template.html and scene/style.css to change the design. Style Reference is reserved for future user-selected examples. No automatic reference ingestion.
+# Cinematic animation editing guide
+Use original or licensed illustrated shots. Three wide references and one portrait reference inform the layout. Match source orientation to avoid cropping faces. Stage a wide establishing view, an expressive close-up, a detail, movement and a quiet response. Use cool blue shadows with warm practical lights, or bright sky and sea for daylight. Keep the frame free of logos and large captions. Prefer natural room tone and clear dialogue when preparing narration.
+
+The montage renderer takes numbered shots in order, cuts on narration lines or transcription groups and fades the last shot. It loops short shots and cycles the list as needed. Captions are separate SRT files. Art direction, camera movement and lighting must be supplied in the shots. Graphics mode is the original sea template.
