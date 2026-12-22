@@ -36,7 +36,59 @@ class PipelineTest(unittest.TestCase):
                 p.run(root)
                 p.run(root)
                 self.assertEqual(queue.call_count,2)
+                scene["end"]=0.99
+                (root/"Export/storyboard.json").write_text(json.dumps(dict(length=1,scenes=[scene])))
+                p.run(root)
+                self.assertEqual(queue.call_count,4)
                 data=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json','Export/reel.mp4']))
                 self.assertEqual([x['codec_type'] for x in data['streams']],['video','audio'])
                 self.assertAlmostEqual(float(data['streams'][0]['duration']),1,places=1)
             os.chdir(old)
+
+class DownloadTest(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.home=Path(t.name)
+        self.file=self.home/'models/checkpoints/test.safetensors'
+        self.file.parent.mkdir(parents=True)
+        self.part=self.file.with_suffix('.part')
+        patcher=patch.object(p,'MODELS',[['checkpoints/test.safetensors',6,p.hashlib.sha256(b'abcdef').hexdigest()]])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_resume(self):
+        self.part.write_bytes(b'abcd')
+        with patch.object(p.shutil,'disk_usage') as disk,patch.object(p.sp,'run') as curl:
+            disk.return_value.free=2_000_000_002
+            curl.side_effect=lambda *a,**kw:self.part.write_bytes(b'abcdef')
+            p.install(self.home,[0])
+            self.assertIn('-C',curl.call_args.args[0])
+            self.assertEqual(self.file.read_bytes(),b'abcdef')
+            p.install(self.home,[0])
+            curl.assert_called_once()
+
+    def test_verify_finished_partial(self):
+        self.part.write_bytes(b'abcdef')
+        with patch.object(p.sp,'run') as curl:
+            p.install(self.home,[0])
+            curl.assert_not_called()
+        self.assertTrue(self.file.exists())
+
+    def test_corruption(self):
+        self.part.write_bytes(b'abcdez')
+        with self.assertRaisesRegex(RuntimeError,'Invalid download'): p.install(self.home,[0])
+        self.assertFalse(self.file.exists())
+
+    def test_low_disk(self):
+        with patch.object(p.shutil,'disk_usage') as disk,patch.object(p.sp,'run') as curl:
+            disk.return_value.free=100
+            with self.assertRaisesRegex(RuntimeError,'GB free'): p.install(self.home,[0])
+            curl.assert_not_called()
+
+class NotebookTest(unittest.TestCase):
+    def test_notebook_compiles(self):
+        book=json.loads((p.ROOT/'gpu/Studio.ipynb').read_text())
+        for cell in book['cells']:
+            if cell['cell_type']=='code':
+                compile(''.join(cell['source']),'studio','exec')

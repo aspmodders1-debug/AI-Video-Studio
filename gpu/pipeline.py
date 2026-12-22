@@ -1,5 +1,5 @@
 """Private loopback ComfyUI queue for the studio. Run from the project root."""
-import hashlib, json, math, os, shutil, subprocess as sp, sys, time
+import socket, tempfile, hashlib, json, math, os, shutil, subprocess as sp, sys, time
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -48,11 +48,18 @@ def install(home,indices):
         path=home/'models'/name
         path.parent.mkdir(parents=True,exist_ok=True)
         if not path.exists():
-            if shutil.disk_usage(home).free<size+2_000_000_000: raise RuntimeError('Insufficient free disk')
+            part=path.with_suffix('.part')
+            offset=part.stat().st_size if part.exists() else 0
+            if offset>size: raise RuntimeError(f'Oversized partial file: {part}')
+            needed=size-offset+2_000_000_000
+            if offset<size and shutil.disk_usage(home).free<needed:
+                raise RuntimeError(f'{name} needs {needed/1e9:.2f} GB free including temporary space')
             base=('Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/'+name if i else
                   'cagliostrolab/animagine-xl-3.1/resolve/483f0c322568ed13697ed01dd0be07204746d12b/'+A)
-            part=path.with_suffix('.part')
-            sp.run(['curl','-fL','--retry','4','-C','-','-o',str(part),'https://huggingface.co/'+base],check=True)
+            if offset<size:
+                print(f'Downloading {name} ({(size-offset)/1e9:.2f} GB remaining)',flush=True)
+                sp.run(['curl','-fsSL','--connect-timeout','30','--speed-limit','1024','--speed-time','120',
+                        '--retry','4','-C','-','-o',str(part),'https://huggingface.co/'+base],check=True)
         else: part=path
         with part.open('rb') as f:
             if part.stat().st_size!=size or hashlib.file_digest(f,'sha256').hexdigest()!=digest:
@@ -66,9 +73,13 @@ def request(route,data=None):
     except HTTPError as e: raise RuntimeError(e.read().decode()[:2000]) from e
 
 @contextmanager
-def server(home):
-    proc=sp.Popen([sys.executable,'main.py','--listen','127.0.0.1','--port','8197','--lowvram',
-                   '--disable-all-custom-nodes','--preview-method','none'],cwd=home)
+def server(home,cpu=False):
+    with socket.socket() as check:
+        check.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        try: check.bind(('127.0.0.1',8197))
+        except OSError as err: raise RuntimeError('Port 8197 is busy. Stop the previous render first.') from err
+    proc=sp.Popen([sys.executable,'main.py','--listen','127.0.0.1','--port','8197','--cpu' if cpu else '--lowvram',
+                   '--disable-partner-nodes','--disable-all-custom-nodes','--preview-method','none'],cwd=home)
     try:
         for _ in range(180):
             if proc.poll() is not None: raise RuntimeError('ComfyUI stopped during startup')
@@ -93,12 +104,14 @@ def generate(home,proc,g):
     raise TimeoutError('Shot exceeded two hours')
 
 def run(home,preview=False):
-    os.chdir(ROOT)
     home=Path(home).resolve()
+    os.chdir(ROOT)
     vertical=os.environ.get('LAYOUT','vertical')=='vertical'
     plan=json.loads(Path('Export/storyboard.json').read_text())
     hero=os.getenv('HERO','adult traveler, short indigo hair, amber eyes, crimson scarf, ivory jacket')
     hints=os.getenv('VISUALS','').split('|')
+    if not plan.get('scenes'): raise ValueError('No storyboard scenes')
+    if any(s['end']<=s['start'] for s in plan['scenes']): raise ValueError('Invalid shot duration')
     jobs=[]
     for i,s in enumerate(plan['scenes']):
         hint=hints[i].strip() if i<len(hints) else ''
@@ -108,7 +121,9 @@ def run(home,preview=False):
         prompt='original character, cinematic anime film still, '+desc+', detailed background, rim light, masterpiece, best quality'
         motion=desc+'. Natural body movement, hair and fabric moving in wind, gentle tracking camera, continuous anime shot.'
         frames=min(81,1+4*max(4,math.ceil((s['end']-s['start'])*4)))
-        key=hashlib.sha256(str((prompt,vertical,frames,i)).encode()).hexdigest()[:20]
+        duration=s['end']-s['start']
+        cache_input=(graph(prompt,7139,vertical),graph(motion,7140+i,vertical,'still.png',frames),duration)
+        key=hashlib.sha256(json.dumps(cache_input,sort_keys=True).encode()).hexdigest()[:20]
         folder=ROOT/'gpu-cache'/key
         folder.mkdir(parents=True,exist_ok=True)
         jobs.append((folder,prompt,motion,frames))
@@ -119,7 +134,8 @@ def run(home,preview=False):
             for folder,prompt,_,_ in jobs:
                 if not (folder/'still.png').exists():
                     still=generate(home,proc,graph(prompt,7139,vertical))[0]
-                    shutil.copy(still,folder/'still.png')
+                    shutil.copy(still,folder/'pending.png')
+                    (folder/'pending.png').replace(folder/'still.png')
     shutil.copy(jobs[0][0]/'still.png','Export/preview.png')
     if preview: return
     if any(not (j[0]/'shot.mp4').exists() for j in jobs):
@@ -131,10 +147,14 @@ def run(home,preview=False):
                 shutil.copy(folder/'still.png',home/'input'/name)
                 images=generate(home,proc,graph(motion,7140+i,vertical,name,frames))
                 if len(images)!=frames: raise RuntimeError('Incomplete animation')
-                for j,image in enumerate(images): shutil.copy(image,folder/f'{j:04}.png')
                 duration=plan['scenes'][i]['end']-plan['scenes'][i]['start']
-                sp.run(['ffmpeg','-y','-loglevel','error','-framerate',str(frames/duration),'-i',str(folder/'%04d.png'),
-                        '-vf','fps=24','-pix_fmt','yuv420p',str(folder/'pending.mp4')],check=True)
+                with tempfile.TemporaryDirectory(dir=folder) as stage:
+                    for j,image in enumerate(images):
+                        target=Path(stage)/f'{j:04}.png'
+                        try: os.link(image,target)
+                        except OSError: shutil.copy(image,target)
+                    sp.run(['ffmpeg','-y','-loglevel','error','-framerate',str(frames/duration),'-i',str(Path(stage)/'%04d.png'),
+                            '-vf','fps=24','-pix_fmt','yuv420p',str(folder/'pending.mp4')],check=True)
                 (folder/'pending.mp4').rename(folder/'shot.mp4')
     sys.path.insert(0,str(ROOT))
     from montage import assemble

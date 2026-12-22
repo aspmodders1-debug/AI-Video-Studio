@@ -33,3 +33,6 @@ The notebook runs the studio narrator and timing code, then a private ComfyUI qu
 The starting image is 704×1216 or landscape. Wan renders 17–81 frames at 368×640 or landscape per line. FFmpeg matches each clip to the voice and scales to 1080p. Character descriptions and seed are shared across shots. Identity, lip sync and exact action are not guaranteed. No custom nodes, paid services, public tunnels or reference uploads are required.
 
 For a CPU-only check run python -m unittest gpu.test_pipeline from the repository root with FFmpeg installed. Tests simulate generated images and exercise the real video assembly.
+
+### GPU diagnostics
+The notebook starts a short local ComfyUI check before fetching model weights. It verifies four graph layouts against the installed node definitions and processes a small test image. This check does not measure model inference quality or guarantee enough VRAM. The Studio pipeline checks workflow runs that test on CPU plus Hindi and English narration and synthetic video assembly. For the full GPU test, run Preview then Movie in a Colab GPU session. Use one short sentence first. If resources run out, download your preview before closing the session. Re-running can resume partial model files in the same session. A hash mismatch stops the render and identifies the invalid file.

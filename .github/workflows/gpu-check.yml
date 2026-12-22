@@ -1,0 +1,46 @@
+name: Studio pipeline checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['gpu/**', 'anime.py', 'montage.py', 'reel.py', '.github/workflows/gpu-check.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install studio dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          npm ci --ignore-scripts --no-audit --no-fund
+          pip install nbformat
+      - name: Test downloads, notebook, cache and video assembly
+        run: |
+          python -m unittest -v gpu.test_pipeline
+          python -c "import nbformat; nbformat.validate(nbformat.read('gpu/Studio.ipynb', as_version=4))"
+      - name: Test narration and shot timings in both languages
+        run: |
+          for lang in hi en; do
+            VIDEO_LANG=$lang FORMAT=gpu-plan python reel.py
+            test -s "Export/$lang.srt"
+            python -c "import json; p=json.load(open('Export/storyboard.json')); assert p['length']>0 and abs(p['scenes'][-1]['end']-p['length'])<0.01"
+          done
+      - name: Run ComfyUI CPU queue and check workflow inputs without weights
+        run: |
+          git clone --branch v0.49.0 --depth 1 https://github.com/Comfy-Org/ComfyUI.git "$RUNNER_TEMP/ComfyUI"
+          test "$(git -C "$RUNNER_TEMP/ComfyUI" rev-parse HEAD)" = 81ede5430d11d1b4020e8bf0d84fbf990896696e
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt"
+          python -m gpu.smoke "$RUNNER_TEMP/ComfyUI"
