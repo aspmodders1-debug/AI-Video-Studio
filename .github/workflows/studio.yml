@@ -12,9 +12,12 @@ on:
         default: Hindi
       format:
         type: choice
-        description: 'Type (wide and vertical require your MP4 shots)'
-        options: [graphics, wide, vertical]
-        default: graphics
+        description: 'Anime generates scenes. Plain wide and vertical need MP4 files.'
+        options: [anime-vertical, anime-wide, graphics, wide, vertical]
+        default: anime-vertical
+      script:
+        description: 'Optional script in selected language. Separate scenes with |'
+        required: false
       topic:
         description: 'कहानी का विषय / Story topic'
         required: false
@@ -33,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VIDEO_LANG: ${{ inputs.language == 'English' && 'en' || 'hi' }}
-      FORMAT: ${{ inputs.format }}
+      FORMAT: ${{ inputs.format || 'anime-vertical' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +53,20 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-noto-core
           npm ci
           pip install -r requirements.txt
-      - if: inputs.topic != '' && inputs.audio == ''
+      - if: github.event_name == 'push'
+        run: cp example.hi.txt script.txt
+      - if: inputs.script != '' && inputs.audio == ''
+        env:
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          python - <<'PYTHON'
+          import os, pathlib
+          lines = [s.strip() for s in os.environ['SCRIPT'].replace('|', '\n').splitlines() if s.strip()]
+          if not 1 <= len(lines) <= 24 or max(map(len,lines)) > 200:
+              raise ValueError('Use 1-24 short lines, up to 200 characters each')
+          pathlib.Path('script.en.txt' if os.environ['VIDEO_LANG']=='en' else 'script.txt').write_text('\n'.join(lines))
+          PYTHON
+      - if: inputs.topic != '' && inputs.audio == '' && inputs.script == ''
         env:
           TOPIC: ${{ inputs.topic }}
           TOKEN: ${{ github.token }}
@@ -67,7 +83,7 @@ jobs:
           fi
           ffprobe -v error -show_streams Export/reel.mp4
       - if: github.event_name == 'push'
-        run: VIDEO_LANG=en python reel.py && test -s Export/en.srt && test -s Export/hi.srt
+        run: FORMAT=anime-wide VIDEO_LANG=en python reel.py && test -s Export/en.srt && test -s Export/hi.srt
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
@@ -75,5 +91,6 @@ jobs:
           path: |
             Export/reel.mp4
             Export/*.srt
+            Export/storyboard.json
           retention-days: 3
           if-no-files-found: error
